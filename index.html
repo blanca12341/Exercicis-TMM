@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exercicis de TMM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+/*
+VOICE: clear, calm lab tool for students working with pen and paper.
+IDEA: technical drawing sheet; the mechanism comes off the paper.
+PICTURE: camera view or 3D viewer filling the screen, with a playback dock like an instrument.
+COLOUR and TYPE: white paper, black ink, SolidWorks blue as accent, red for the active state; IBM Plex.
+LAYOUT: menu with exercise cards; full-screen camera or viewer with a fixed bottom dock.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#121416);--ink:light-dark(#111418,#eef0f2);--muted:light-dark(#5b6470,#9aa3ad);
+  --line:light-dark(#d9dde2,#2c3137);--card:light-dark(#ffffff,#1a1d21);--blue:#0a7db5;--blue-ink:light-dark(#075e88,#5cb8e6);
+  --red:#e8312f;--paper:light-dark(#f4f6f8,#16191c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,select{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* ── Menú ─────────────────────────────────────────── */
+#menu{min-height:100%;padding:max(24px,env(safe-area-inset-top)) max(5vw,16px) calc(32px + env(safe-area-inset-bottom))}
+.wrap{max-width:1080px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;padding:clamp(8px,3vw,32px) 0 clamp(24px,4vw,40px);border-bottom:1px solid var(--line)}
+.hero h1{font:600 clamp(32px,5vw,50px)/1.05 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;margin:0 0 14px;text-wrap:balance}
+.hero p{margin:0 0 22px;color:var(--muted);max-width:52ch}
+.hero svg{width:100%;height:auto;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;text-decoration:none}
+.btn:focus-visible,.ic:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-size:17px;min-height:54px}
+.btn svg{width:22px;height:22px;flex:none}
+.note{font-size:14px;color:var(--muted);margin-top:12px}
+.banner.warn{background:light-dark(#fdecea,#3a1414);color:light-dark(#a1221f,#ff9a98)}
+.banner{margin:16px 0 0;padding:12px 16px;border-radius:12px;background:light-dark(#e7f4fb,#10293a);color:var(--blue-ink);font-weight:500}
+
+h2{font:600 22px/1.2 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;margin:32px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.card .thumb{aspect-ratio:16/10;background:#fff;display:grid;place-items:center;border-bottom:1px solid var(--line)}
+.card .thumb img{max-width:92%;max-height:92%;object-fit:contain}
+.card .body{padding:16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card h3{margin:0;font-size:17px}
+.card p{margin:0 0 10px;color:var(--muted);font-size:15px;flex:1}
+.card .btn{align-self:flex-start;min-height:44px}
+.card .state{font-size:13px;color:var(--muted)}
+
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+
+/* ── Pantalles completes ──────────────────────────── */
+.screen{position:fixed;inset:0;overflow:hidden}
+#ar{background:#000;color:#fff}
+#arStage{position:absolute;inset:0}
+#visor{background:var(--paper)}
+#visorCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+
+.top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.pill{padding:8px 14px;border-radius:999px;background:rgba(10,12,14,.72);color:#fff;font-size:15px;font-weight:500;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pill.ok{background:var(--blue)}
+#visor .pill{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.ic{width:44px;height:44px;border-radius:12px;border:0;display:grid;place-items:center;cursor:pointer;background:rgba(10,12,14,.72);color:#fff;flex:none}
+.ic svg{width:22px;height:22px}
+#visor .top .ic{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.spacer{flex:1}
+
+.center-msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;z-index:4;text-align:center}
+.center-msg .box{max-width:420px;background:rgba(10,12,14,.82);padding:22px;border-radius:16px}
+.center-msg .box p{margin:0 0 14px}
+.center-msg .btn{color:var(--ink)}
+.frame{position:absolute;inset:18% 12% 30%;border:2px dashed rgba(255,255,255,.55);border-radius:18px;z-index:3;pointer-events:none;transition:opacity .3s}
+
+/* ── Controls de reproducció ───────────────────────── */
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(720px,calc(100% - 24px));z-index:10;
+  background:rgba(14,16,19,.86);color:#fff;border-radius:18px;padding:10px 12px 12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#dock.off{opacity:.45;pointer-events:none}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#dock .ic{background:rgba(255,255,255,.1)}
+#dock .ic.main{background:var(--blue);width:52px;height:52px}
+#time{font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap;margin-left:4px}
+#speed{min-height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#fff;padding:0 10px;font-size:16px}
+#speed option{color:#111}
+#dock .btn{min-height:44px;background:rgba(255,255,255,.12);border:0;color:#fff;padding:0 14px}
+#scrub{width:100%;margin:8px 0 2px;accent-color:var(--red);height:28px}
+.hint{position:absolute;left:0;right:0;text-align:center;font-size:13px;color:var(--muted);bottom:calc(150px + env(safe-area-inset-bottom));pointer-events:none}
+
+@media(max-width:700px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .hero .pic{order:-1;max-width:420px}
+  #dock .btn span{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ═════════════ MENÚ ═════════════ -->
+<main id="menu">
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Exercicis de Teoria de Màquines i Mecanismes</h1>
+        <p>Obre la càmera i apunta a la figura d'un exercici: hi apareixerà a sobre el seu model 3D animat. Atura el moviment, avança fotograma a fotograma o separa'l per girar-lo i apropar-lo mentre resols el problema.</p>
+        <button class="btn primary" id="btnAR">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>
+          Obre la càmera
+        </button>
+        <div id="banner" class="banner hidden"></div>
+      </div>
+      <div class="pic" aria-hidden="true">
+        <!-- Dibuix: full tècnic amb un mecanisme que s'aixeca -->
+        <svg viewBox="0 0 420 300">
+          <defs>
+            <pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="currentColor" stroke-opacity=".08"/></pattern>
+          </defs>
+          <g transform="translate(30 150) skewX(-28) scale(1 .55)">
+            <rect x="0" y="0" width="330" height="230" rx="6" fill="var(--card)" stroke="var(--line)"/>
+            <rect x="0" y="0" width="330" height="230" rx="6" fill="url(#g)" style="color:var(--ink)"/>
+            <g stroke="var(--ink)" stroke-width="3" fill="none" stroke-linecap="round" stroke-opacity=".55">
+              <line x1="60" y1="190" x2="140" y2="70"/><line x1="140" y1="70" x2="270" y2="170"/><line x1="40" y1="190" x2="300" y2="190" stroke-width="1.5"/>
+              <circle cx="60" cy="190" r="6" fill="var(--card)"/><circle cx="140" cy="70" r="6" fill="var(--card)"/>
+            </g>
+          </g>
+          <g stroke-linecap="round">
+            <line x1="138" y1="190" x2="190" y2="56" stroke="#0a7db5" stroke-width="13"/>
+            <line x1="190" y1="56" x2="300" y2="112" stroke="#ffd400" stroke-width="13"/>
+            <line x1="138" y1="190" x2="190" y2="56" stroke="#fff" stroke-opacity=".35" stroke-width="3" transform="translate(-3 -1)"/>
+            <rect x="282" y="98" width="38" height="28" rx="4" fill="#e8312f"/>
+            <circle cx="138" cy="190" r="7" fill="#fff" stroke="#111" stroke-width="2"/>
+            <circle cx="190" cy="56" r="7" fill="#fff" stroke="#111" stroke-width="2"/>
+            <circle cx="300" cy="112" r="6" fill="#fff" stroke="#111" stroke-width="2"/>
+          </g>
+          <g stroke="var(--muted)" stroke-dasharray="3 5" stroke-width="1.5"><line x1="138" y1="196" x2="138" y2="240"/><line x1="190" y1="64" x2="190" y2="170"/><line x1="300" y1="120" x2="300" y2="214"/></g>
+        </svg>
+      </div>
+    </section>
+
+    <h2>Exercicis</h2>
+    <div class="grid" id="cards"></div>
+
+  </div>
+</main>
+
+<!-- ═════════════ CÀMERA (RA) ═════════════ -->
+<section id="ar" class="screen hidden" aria-label="Realitat augmentada">
+  <div id="arStage"></div>
+  <div class="frame" id="frame"></div>
+  <div class="top">
+    <button class="ic" id="arBack" aria-label="Torna al menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="pill" id="arStatus" aria-live="polite">Iniciant la càmera…</div>
+  </div>
+  <div class="center-msg hidden" id="arMsg"><div class="box"><p id="arMsgText"></p><div class="bar hidden" id="arBar"><i></i></div><button class="btn hidden" id="arMsgBtn">Torna al menú</button></div></div>
+</section>
+
+<!-- ═════════════ VISOR 3D ═════════════ -->
+<section id="visor" class="screen hidden" aria-label="Visor 3D">
+  <canvas id="visorCanvas"></canvas>
+  <div class="top">
+    <button class="ic" id="visorBack" aria-label="Torna"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="pill" id="visorTitle">Exercici</div>
+    <div class="spacer"></div>
+    <button class="ic" id="btnGrid" aria-label="Mostra o amaga la quadrícula" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/></svg></button>
+    <button class="ic" id="btnFront" aria-label="Vista frontal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  </div>
+  <div class="hint" id="visorHint">Arrossega per girar · pessiga o fes servir la roda per apropar · dos dits per desplaçar</div>
+</section>
+
+<!-- ═════════════ CONTROLS COMPARTITS ═════════════ -->
+<div id="dock" class="hidden off" role="group" aria-label="Control de l'animació">
+  <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Instant de l'animació">
+  <div class="row">
+    <button class="ic" id="btnPrev" aria-label="Fotograma anterior"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="ic main" id="btnPlay" aria-label="Pausa"><svg viewBox="0 0 24 24" fill="currentColor" id="icoPlay"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <button class="ic" id="btnNext" aria-label="Fotograma següent"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <span id="time">t = 0,00 s</span>
+    <div class="spacer"></div>
+    <select id="speed" aria-label="Velocitat">
+      <option value="0.25">×0,25</option><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option>
+    </select>
+    <button class="btn" id="btnDetach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg><span>Veure en 3D</span></button>
+    <button class="btn hidden" id="btnToAR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg><span>Càmera</span></button>
+  </div>
+</div>
+
+<script>
+(function(){
+  function avis(t){var b=document.getElementById('banner');b.textContent=t;b.className='banner warn';}
+  if(location.protocol==='file:'){
+    avis("Has obert el fitxer directament (file://) i el navegador bloqueja la pàgina. Obre-la amb un servidor: a la carpeta, executa «python -m http.server 8000» i ves a http://localhost:8000.");
+  }
+  window.addEventListener('error',function(e){
+    if(e.target&&e.target.tagName==='SCRIPT'){avis("No s'ha pogut carregar el programa. Comprova la connexió a internet i torna a carregar la pàgina.");}
+  },true);
+})();
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
